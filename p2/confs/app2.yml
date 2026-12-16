@@ -1,9 +1,7 @@
-# DEPLOYMENT
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: app2-deployment
+  name: app2
   labels:
     app: app2
 spec:
@@ -17,15 +15,11 @@ spec:
         app: app2
     spec:
       containers:
-      - name: nginx
-        image: nginxdemos/hello
-        ports:
-        - containerPort: 80
-
+        - name: hello
+          image: nginxdemos/hello
+          ports:
+            - containerPort: 80
 ---
-
-# SERVICE
-
 apiVersion: v1
 kind: Service
 metadata:
@@ -34,7 +28,5 @@ spec:
   selector:
     app: app2
   ports:
-    - protocol: TCP
-      port: 80
+    - port: 80
       targetPort: 80
-

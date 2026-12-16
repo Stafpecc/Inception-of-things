@@ -1,36 +1,32 @@
-Vagrant.configure(2) do |config|
+SERVER_IP = "192.168.56.110"
 
-    SERVER_IP = "192.168.56.110"
+NODES = [
+  { name: "madelvinS",  ip: SERVER_IP,        role: "server" },
+  { name: "madelvinSW", ip: "192.168.56.111", role: "agent"  },
+]
 
-    NODES = [
-        { :hostname => "tariniS", :ip => SERVER_IP, :cpus => 1, :mem => 1024, :type => "server"},
-        { :hostname => "tariniSW", :ip => "192.168.56.111", :cpus => 1, :mem => 1024, :type => "agent" }
-    ]
+Vagrant.configure("2") do |config|
 
-    config.vm.box = "ubuntu-jammy-official"
-    config.vm.box_url = "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64-vagrant.box"
+  config.vm.box     = "ubuntu-jammy-official"
+  config.vm.box_url = "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64-vagrant.box"
 
-    NODES.each do |node|
-        config.vm.define node[:hostname] do |cfg|
-            cfg.vm.hostname = node[:hostname]
-            cfg.vm.network "private_network", ip: node[:ip]
+  NODES.each do |node|
+    config.vm.define node[:name] do |vm|
+      vm.vm.hostname = node[:name]
+      vm.vm.network "private_network", ip: node[:ip]
 
-            cfg.vm.provider "virtualbox" do |v|
-                v.name = node[:hostname]
-                v.cpus = node[:cpus]
-                v.memory = node[:mem]
-                v.customize ["modifyvm", :id, "--natdnshostresolver1", "on"]
-                v.customize ["modifyvm", :id, "--natdnsproxy1", "on"]
-            end
+      vm.vm.provider "virtualbox" do |vb|
+        vb.name   = node[:name]
+        vb.cpus   = 1
+        vb.memory = 1024
+        vb.customize ["modifyvm", :id, "--natdnshostresolver1", "on", "--natdnsproxy1", "on"]
+      end
 
-            cfg.vm.provision "shell", inline: "ethtool -K enp0s8 tx off rx off gso off gro off tso off", run: "always"
+      vm.vm.provision "shell", run: "always",
+        inline: "ethtool -K enp0s8 tx off rx off gso off gro off tso off"
 
-            env = { "SERVER_IP" => SERVER_IP, "NODE_IP" => node[:ip] }
-            if node[:type] == "server"
-                cfg.vm.provision "shell", path: "scripts/install_k3s_server.sh", env: env
-            else
-                cfg.vm.provision "shell", path: "scripts/install_k3s_agent.sh", env: env
-            end
-        end
+      vm.vm.provision "shell", path: "scripts/install_k3s_#{node[:role]}.sh",
+        env: { "SERVER_IP" => SERVER_IP, "NODE_IP" => node[:ip] }
     end
+  end
 end

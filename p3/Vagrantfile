@@ -1,14 +1,23 @@
-Vagrant.configure(2) do |config|
-  config.vm.box = "ubuntu/jammy64"
-  config.vm.hostname = "tariniS"
-  config.vm.network "private_network", ip: "192.168.56.120"
+NODE_NAME = "madelvinS"
+NODE_IP   = "192.168.56.120"
 
-  config.vm.provider "virtualbox" do |v|
-    v.customize ["modifyvm", :id, "--cpus", "2"]
-    v.customize ["modifyvm", :id, "--memory", "4096"]
-    v.customize ["modifyvm", :id, "--name", "tariniS"]
+Vagrant.configure("2") do |config|
+  config.vm.box     = "ubuntu-jammy-official"
+  config.vm.box_url = "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64-vagrant.box"
+
+  config.vm.define NODE_NAME do |vm|
+    vm.vm.hostname = NODE_NAME
+    vm.vm.network "private_network", ip: NODE_IP
+
+    vm.vm.provider "virtualbox" do |vb|
+      vb.name   = NODE_NAME
+      vb.cpus   = 2
+      vb.memory = 4096
+    end
+
+    vm.vm.provision "shell", run: "always",
+      inline: "ethtool -K enp0s8 tx off rx off gso off gro off tso off"
+
+    vm.vm.provision "shell", path: "scripts/install.sh", args: ["vagrant"]
   end
-
-  config.vm.provision "shell", inline: "ethtool -K enp0s8 tx off rx off gso off gro off tso off", run: "always"
-  config.vm.provision "shell", path: "scripts/install.sh"
 end
