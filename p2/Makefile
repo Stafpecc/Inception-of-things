@@ -48,7 +48,7 @@ ssh-server:
 .PHONY: nodes
 nodes:
 	echo "$(YELLOW)Checking K3s nodes from server...$(RESET)"
-	$(VAGRANT) ssh tariniS -c "sudo kubectl get nodes -o wide"
+	$(VAGRANT) ssh tariniS -c "sudo /usr/local/bin/kubectl get nodes -o wide"
 
 .PHONY: clean
 clean: destroy
