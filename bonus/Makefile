@@ -1,79 +1,60 @@
-.SILENT:
-
-PURPLE  := \033[1;35m
-GREEN   := \033[1;32m
-RED     := \033[1;31m
-YELLOW  := \033[1;33m
-CYAN    := \033[1;36m
-RESET   := \033[0m
-
-VAGRANT := vagrant
+VM := tariniP3
+VM_USER := tarini
+SSH_PORT := 2222
 
 .PHONY: all
-all: up
+all: help
 
-.PHONY: up
-up:
-	echo "$(GREEN)Starting VM...$(RESET)"
-	$(VAGRANT) up
+.PHONY: vm-start
+vm-start:
+	VBoxManage startvm $(VM) --type headless
 
-.PHONY: halt
-halt:
-	echo "$(YELLOW)Stopping VM...$(RESET)"
-	$(VAGRANT) halt
+.PHONY: vm-stop
+vm-stop:
+	VBoxManage controlvm $(VM) acpipowerbutton
 
-.PHONY: reload
-reload:
-	echo "$(YELLOW)Reloading VM...$(RESET)"
-	$(VAGRANT) reload
+.PHONY: vm-status
+vm-status:
+	VBoxManage showvminfo $(VM) | grep -E 'Name|State|Memory size|Number of CPUs'
 
-.PHONY: destroy
-destroy:
-	echo "$(RED)Destroying VM...$(RESET)"
-	$(VAGRANT) destroy -f
+.PHONY: ssh
+ssh:
+	ssh -p $(SSH_PORT) $(VM_USER)@127.0.0.1
 
-.PHONY: re
-re: destroy up
+.PHONY: install
+install:
+	sudo bash scripts/install.sh
 
-.PHONY: status
-status:
-	echo "$(CYAN)VM status:$(RESET)"
-	$(VAGRANT) status
+.PHONY: setup
+setup:
+	bash scripts/setup.sh
 
-.PHONY: ssh-server
-ssh-server:
-	echo "$(CYAN)Connecting to server node...$(RESET)"
-	$(VAGRANT) ssh tariniS
+.PHONY: check
+check:
+	kubectl get ns
+	kubectl get pods -n gitlab
+	kubectl get pods -n argocd
+	kubectl get application -n argocd
+	kubectl get pods -n dev
+	curl -s http://localhost:8888/
 
-.PHONY: nodes
-nodes:
-	echo "$(YELLOW)Checking K3s nodes from server...$(RESET)"
-	$(VAGRANT) ssh tariniS -c "sudo kubectl get nodes -o wide"
+.PHONY: gitlab-password
+gitlab-password:
+	kubectl get secret gitlab-gitlab-initial-root-password -n gitlab -o jsonpath='{.data.password}' | base64 --decode
+	@echo
 
 .PHONY: clean
-clean: destroy
-	echo "$(RED)Removing Vagrant box cache metadata...$(RESET)"
-	rm -rf .vagrant
+clean:
+	k3d cluster delete iot
 
 .PHONY: help
 help:
-	echo "$(PURPLE)╔══════════════════════════════════════════╗$(RESET)"
-	echo "$(PURPLE)║        Inception-of-Things - P3          ║$(RESET)"
-	echo "$(PURPLE)╚══════════════════════════════════════════╝$(RESET)"
-	echo ""
-	echo "$(GREEN)VM lifecycle:$(RESET)"
-	echo "  make up          - create/start VM"
-	echo "  make halt        - stop VM"
-	echo "  make reload      - restart VM (reload config)"
-	echo "  make destroy     - delete VM"
-	echo "  make re          - destroy + up (fresh rebuild)"
-	echo ""
-	echo "$(YELLOW)Inspect:$(RESET)"
-	echo "  make status      - show VM state"
-	echo "  make nodes       - show kubectl get nodes from server"
-	echo ""
-	echo "$(CYAN)Access:$(RESET)"
-	echo "  make ssh-server  - ssh into tariniS"
-	echo ""
-	echo "$(RED)Cleanup:$(RESET)"
-	echo "  make clean       - destroy + remove .vagrant cache"
+	@echo "make vm-start        - start the manual VirtualBox VM"
+	@echo "make vm-stop         - stop the manual VirtualBox VM"
+	@echo "make vm-status       - show VM state"
+	@echo "make ssh             - ssh into the VM"
+	@echo "make install         - install Docker, K3d, kubectl and Helm inside the VM"
+	@echo "make setup           - create K3d cluster, GitLab, Argo CD and application inside the VM"
+	@echo "make check           - check namespaces, pods, application and HTTP response inside the VM"
+	@echo "make gitlab-password - show the initial GitLab root password inside the VM"
+	@echo "make clean           - delete the K3d cluster inside the VM"

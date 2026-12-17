@@ -1,5 +1,10 @@
 #!/bin/bash
-set -e
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFS_DIR="$SCRIPT_DIR/../confs"
+
+docker info >/dev/null
 
 if ! k3d cluster get iot >/dev/null 2>&1; then
     k3d cluster create iot \
@@ -16,3 +21,52 @@ kubectl apply -n argocd --server-side --force-conflicts \
   -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
 kubectl wait --for=condition=Established crd/applications.argoproj.io --timeout=120s
 kubectl wait --for=condition=Available deployment --all -n argocd --timeout=300s
+
+kubectl apply -f "$CONFS_DIR/dependencies.yaml"
+kubectl rollout status deployment/gitlab-postgresql -n gitlab --timeout=300s
+kubectl rollout status deployment/gitlab-redis-master -n gitlab --timeout=300s
+kubectl rollout status deployment/gitlab-minio -n gitlab --timeout=300s
+
+helm repo add gitlab https://charts.gitlab.io/ || true
+helm repo update
+helm upgrade --install gitlab gitlab/gitlab \
+  --namespace gitlab \
+  --values "$CONFS_DIR/gitlab-values.yaml" \
+  --timeout 15m
+
+kubectl wait --for=condition=Available deployment --all -n gitlab --timeout=900s
+
+ROOT_PASSWORD=$(kubectl get secret gitlab-gitlab-initial-root-password -n gitlab -o jsonpath='{.data.password}' | base64 --decode)
+
+for i in $(seq 1 60); do
+  curl -fsS http://gitlab.127.0.0.1.nip.io/users/sign_in >/dev/null && break
+  sleep 10
+done
+
+curl -fsS --request POST \
+  --header "Content-Type: application/json" \
+  --user "root:$ROOT_PASSWORD" \
+  --data '{"name":"tarini-iot","path":"tarini-iot","visibility":"public"}' \
+  http://gitlab.127.0.0.1.nip.io/api/v4/projects >/dev/null || true
+
+TMP_REPO=$(mktemp -d)
+cp "$CONFS_DIR"/app/*.yaml "$TMP_REPO"/
+cd "$TMP_REPO"
+git init -b main
+git config user.email "tarini@student.42lyon.fr"
+git config user.name "tarini"
+git add .
+git commit -m "Add playground application"
+git remote add origin "http://root:$ROOT_PASSWORD@gitlab.127.0.0.1.nip.io/root/tarini-iot.git"
+git push -u origin main --force
+cd - >/dev/null
+rm -rf "$TMP_REPO"
+
+kubectl apply -f "$CONFS_DIR/application.yaml"
+
+kubectl get ns
+kubectl get pods -n gitlab
+kubectl get pods -n argocd
+kubectl get application -n argocd
+kubectl get pods -n dev
+curl -s http://localhost:8888/

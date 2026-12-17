@@ -1,23 +1,56 @@
 global:
+  edition: ce
   hosts:
-    domain: 192.168.56.121.nip.io
+    domain: 127.0.0.1.nip.io
     https: false
   gatewayApi:
     enabled: false
     installEnvoy: false
   ingress:
     enabled: true
+    provider: traefik
     class: traefik
     configureCertmanager: false
     tls:
       enabled: false
+  psql:
+    host: gitlab-postgresql.gitlab.svc.cluster.local
+    port: 5432
+    username: gitlab
+    database: gitlabhq_production
+    password:
+      useSecret: true
+      secret: gitlab-postgresql
+      key: password
+  redis:
+    host: gitlab-redis-master.gitlab.svc.cluster.local
+    port: 6379
+    auth:
+      enabled: true
+      secret: gitlab-redis
+      key: redis-password
+  appConfig:
+    objectStore:
+      enabled: true
+      proxyDownload: true
+      connection:
+        secret: gitlab-object-storage
+        key: connection
+
 installCertmanager: false
+
 nginx-ingress:
   enabled: false
+
 prometheus:
   install: false
+
 gitlab-runner:
   install: false
+
+registry:
+  enabled: false
+
 gitlab:
   webservice:
     minReplicas: 1
@@ -31,7 +64,7 @@ gitlab:
   sidekiq:
     minReplicas: 1
     maxReplicas: 1
-registry:
-  hpa:
-    minReplicas: 1
-    maxReplicas: 1
+  toolbox:
+    enabled: false
+  migrations:
+    enabled: true
