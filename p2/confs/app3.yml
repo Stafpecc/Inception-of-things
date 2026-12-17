@@ -16,10 +16,13 @@ spec:
         app: app3
     spec:
       containers:
-      - name: nginx
-        image: nginxdemos/hello
+      - name: hello
+        image: paulbouwer/hello-kubernetes:1.11
+        env:
+        - name: MESSAGE
+          value: "Hello from app3."
         ports:
-        - containerPort: 80
+        - containerPort: 8080
 
 ---
 
@@ -35,5 +38,5 @@ spec:
   ports:
     - protocol: TCP
       port: 80
-      targetPort: 80
+      targetPort: 8080
 
