@@ -48,17 +48,18 @@ ssh-server:
 .PHONY: ssh-worker
 ssh-worker:
 	echo "$(CYAN)Connecting to worker node...$(RESET)"
-	$(VAGRANT) ssh asekkakSW
+	$(VAGRANT) ssh tariniSW
 
 .PHONY: nodes
 nodes:
 	echo "$(YELLOW)Checking K3s nodes from server...$(RESET)"
-	$(VAGRANT) ssh tariniS -c "sudo kubectl get nodes -o wide"
+	vagrant ssh tariniS -c "sudo /usr/local/bin/kubectl get nodes -o wide"
 
 .PHONY: clean
 clean: destroy
 	echo "$(RED)Removing Vagrant box cache metadata...$(RESET)"
 	rm -rf .vagrant
+	rm -rf node-token
 
 .PHONY: help
 help:
@@ -79,7 +80,7 @@ help:
 	echo ""
 	echo "$(CYAN)Access:$(RESET)"
 	echo "  make ssh-server  - ssh into tariniS"
-	echo "  make ssh-worker  - ssh into asekkakSW"
+	echo "  make ssh-worker  - ssh into tariniSW"
 	echo ""
 	echo "$(RED)Cleanup:$(RESET)"
 	echo "  make clean       - destroy + remove .vagrant cache"

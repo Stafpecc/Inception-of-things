@@ -1,11 +1,12 @@
-Vagrant.configure(2) do |config| 
+Vagrant.configure("2") do |config|
 
     NODES = [
-        { :hostname => "tariniS", :ip => "192.168.56.110", :cpus => "1", :mem => "1024", :type => "server"},
-        { :hostname => "tariniSW", :ip => "192.168.56.111", :cpus => "1", :mem => "1024", :type => "agent" }
+        {:hostname => "tariniS", :ip => "192.168.56.110", :cpus => "2", :mem => "2048", :type => "server"},
+        {:hostname => "tariniSW", :ip => "192.168.56.111", :cpus => "1", :mem => "1024", :type => "agent"}
     ]
 
-    config.vm.box = "ubuntu/jammy64"
+    config.vm.box = "almalinux/10-x86_64_v2"
+    config.vm.box_server_url = "https://vagrant.almalinux.org"
 
     NODES.each do |node|
         config.vm.define node[:hostname] do |cfg|
@@ -20,7 +21,13 @@ Vagrant.configure(2) do |config|
                 v.customize ["modifyvm", :id, "--name", node[:hostname]]
             end
 
-            cfg.vm.provision "shell", inline: "ethtool -K enp0s8 tx off rx off gso off gro off tso off", run: "always"
+            cfg.vm.provision "shell", run: "always", inline: <<-SHELL
+                CON=$(nmcli -g GENERAL.CONNECTION device show eth1)
+                nmcli con mod "$CON" ipv4.method manual ipv4.addresses #{node[:ip]}/24 ipv4.gateway "" ipv4.never-default yes
+                nmcli con up "$CON" || true
+                ip route del default via 192.168.56.1 dev eth1 2>/dev/null || true
+                command -v ethtool >/dev/null 2>&1 && ethtool -K eth1 tx off rx off gso off gro off tso off || true
+            SHELL
 
             if node[:type] == "server"
                 cfg.vm.provision "shell", path: "scripts/install_k3s_server.sh"
