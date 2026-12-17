@@ -3,7 +3,7 @@ VM_USER := tarini
 SSH_PORT := 2222
 
 .PHONY: all
-all: help
+all: install setup check
 
 .PHONY: vm-start
 vm-start:
