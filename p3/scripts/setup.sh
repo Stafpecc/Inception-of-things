@@ -20,6 +20,9 @@ kubectl wait --for=condition=Established crd/applications.argoproj.io --timeout=
 kubectl wait --for=condition=Available deployment --all -n argocd --timeout=300s
 
 kubectl apply -f "$SCRIPT_DIR/../confs/application.yaml"
+kubectl wait application/playground -n argocd --for=jsonpath='{.status.sync.status}'=Synced --timeout=300s
+kubectl wait application/playground -n argocd --for=jsonpath='{.status.health.status}'=Healthy --timeout=300s
+timeout 120 bash -c 'until curl -fs http://localhost:8888/ >/dev/null; do sleep 1; done'
 
 kubectl get ns
 kubectl get pods -n argocd

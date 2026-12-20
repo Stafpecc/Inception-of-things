@@ -30,9 +30,9 @@ global:
       secret: gitlab-redis
       key: redis-password
   appConfig:
-    objectStore:
+    object_store:
       enabled: true
-      proxyDownload: true
+      proxy_download: true
       connection:
         secret: gitlab-object-storage
         key: connection

@@ -84,6 +84,7 @@ spec:
       containers:
         - name: postgresql
           image: postgres:17
+          args: ["-c", "max_locks_per_transaction=256"]
           ports:
             - containerPort: 5432
           env:
@@ -176,7 +177,7 @@ spec:
     spec:
       containers:
         - name: minio
-          image: minio/minio:latest
+          image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
           args: ["server", "/data", "--console-address", ":9001"]
           ports:
             - containerPort: 9000
@@ -222,14 +223,14 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: create-buckets
-          image: minio/mc:latest
+          image: pgsty/mc:RELEASE.2026-12-16T00-00-00Z
           command: ["/bin/sh", "-c"]
           args:
             - |
               until mc alias set local http://gitlab-minio.gitlab.svc.cluster.local:9000 gitlab-minio gitlab-minio-password; do
                 sleep 5
               done
-              for bucket in gitlab-artifacts gitlab-lfs gitlab-uploads gitlab-packages gitlab-mr-diffs gitlab-terraform-state gitlab-ci-secure-files gitlab-dependency-proxy gitlab-pages; do
+              for bucket in gitlab-artifacts git-lfs gitlab-uploads gitlab-packages gitlab-mr-diffs gitlab-terraform-state gitlab-ci-secure-files gitlab-dependency-proxy gitlab-pages; do
                 mc mb --ignore-existing "local/$bucket"
               done
               mc ls local

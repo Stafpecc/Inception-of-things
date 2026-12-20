@@ -1,7 +1,7 @@
 Vagrant.configure("2") do |config|
 
     NODES = [
-        {:hostname => "qutruchS", :ip => "192.168.56.110", :cpus => "2", :mem => "2048", :type => "server"}
+        {:hostname => "qutrucheS", :ip => "192.168.56.110", :cpus => "2", :mem => "2048", :type => "server"}
     ]
 
     config.vm.box = "almalinux/10-x86_64_v2"
@@ -18,6 +18,12 @@ Vagrant.configure("2") do |config|
                 v.customize ["modifyvm", :id, "--natdnshostresolver1", "on"]
                 v.customize ["modifyvm", :id, "--natdnsproxy1", "on"]
                 v.customize ["modifyvm", :id, "--name", node[:hostname]]
+            end
+
+            cfg.vm.provider "libvirt" do |lv|
+                lv.cpus = node[:cpus].to_i
+                lv.memory = node[:mem].to_i
+                lv.video_type = "virtio"
             end
 
             cfg.vm.provision "shell", run: "always", env: {"NODE_IP" => node[:ip]}, inline: <<-SHELL

@@ -43,12 +43,12 @@ status:
 .PHONY: ssh-server
 ssh-server:
 	echo "$(CYAN)Connecting to server node...$(RESET)"
-	$(VAGRANT) ssh tariniS
+	$(VAGRANT) ssh qutrucheS
 
 .PHONY: nodes
 nodes:
 	echo "$(YELLOW)Checking K3s nodes from server...$(RESET)"
-	$(VAGRANT) ssh tariniS -c "sudo /usr/local/bin/kubectl get nodes -o wide"
+	$(VAGRANT) ssh qutrucheS -c "sudo /usr/local/bin/kubectl get nodes -o wide"
 
 .PHONY: clean
 clean: destroy
@@ -73,7 +73,7 @@ help:
 	echo "  make nodes       - show kubectl get nodes from server"
 	echo ""
 	echo "$(CYAN)Access:$(RESET)"
-	echo "  make ssh-server  - ssh into tariniS"
+	echo "  make ssh-server  - ssh into qutrucheS"
 	echo ""
 	echo "$(RED)Cleanup:$(RESET)"
 	echo "  make clean       - destroy + remove .vagrant cache"

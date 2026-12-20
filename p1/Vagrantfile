@@ -8,6 +8,15 @@ Vagrant.configure("2") do |config|
     config.vm.box = "almalinux/10-x86_64_v2"
     config.vm.box_server_url = "https://vagrant.almalinux.org"
 
+    token_file = File.join(__dir__, ".vagrant", "k3s_token")
+    unless File.exist?(token_file)
+        require "fileutils"
+        require "securerandom"
+        FileUtils.mkdir_p(File.dirname(token_file))
+        File.write(token_file, SecureRandom.hex(32), perm: 0600)
+    end
+    k3s_env = { "K3S_TOKEN" => File.read(token_file).strip }
+
     NODES.each do |node|
         config.vm.define node[:hostname] do |cfg|
             cfg.vm.hostname = node[:hostname]
@@ -21,6 +30,12 @@ Vagrant.configure("2") do |config|
                 v.customize ["modifyvm", :id, "--name", node[:hostname]]
             end
 
+            cfg.vm.provider "libvirt" do |lv|
+                lv.cpus = node[:cpus].to_i
+                lv.memory = node[:mem].to_i
+                lv.video_type = "virtio"
+            end
+
             cfg.vm.provision "shell", run: "always", inline: <<-SHELL
                 CON=$(nmcli -g GENERAL.CONNECTION device show eth1)
                 restorecon -Rv /etc/NetworkManager/system-connections 2>/dev/null || true
@@ -31,9 +46,9 @@ Vagrant.configure("2") do |config|
             SHELL
 
             if node[:type] == "server"
-                cfg.vm.provision "shell", path: "scripts/install_k3s_server.sh"
+                cfg.vm.provision "shell", path: "scripts/install_k3s_server.sh", env: k3s_env
             else
-                cfg.vm.provision "shell", path: "scripts/install_k3s_agent.sh"
+                cfg.vm.provision "shell", path: "scripts/install_k3s_agent.sh", env: k3s_env
             end
         end
     end

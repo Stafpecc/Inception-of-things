@@ -37,24 +37,23 @@ helm upgrade --install gitlab gitlab/gitlab \
 
 kubectl wait --for=condition=Available deployment --all -n gitlab --timeout=900s
 
-ROOT_PASSWORD=$(kubectl get secret gitlab-gitlab-initial-root-password -n gitlab -o jsonpath='{.data.password}' | base64 --decode)
+kubectl wait --for=condition=complete job -l app=migrations -n gitlab --timeout=900s
 
 for i in $(seq 1 60); do
   curl -fsS http://gitlab.127.0.0.1.nip.io/users/sign_in >/dev/null && break
   sleep 10
 done
 
-TOKEN_RESPONSE=$(curl -fsS --request POST \
-  --data-urlencode "grant_type=password" \
-  --data-urlencode "username=root" \
-  --data-urlencode "password=$ROOT_PASSWORD" \
-  --data-urlencode "scope=api write_repository" \
-  http://gitlab.127.0.0.1.nip.io/oauth/token)
-
-GITLAB_TOKEN=$(printf '%s' "$TOKEN_RESPONSE" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
+GITLAB_TOKEN=$(kubectl exec -i -n gitlab deployment/gitlab-webservice-default -c webservice -- \
+  /srv/gitlab/bin/rails runner - <<'RUBY' | grep -oE 'glpat-[A-Za-z0-9_.-]+' | tail -n 1 || true
+user = User.find_by_username!("root")
+token = user.personal_access_tokens.create!(name: "setup", scopes: ["api", "write_repository"], expires_at: 1.day.from_now)
+puts token.token
+RUBY
+)
 
 if [ -z "$GITLAB_TOKEN" ]; then
-  echo "Echec de recuperation du token OAuth GitLab" >&2
+  echo "Echec de creation du token GitLab" >&2
   exit 1
 fi
 
@@ -78,6 +77,9 @@ cd - >/dev/null
 rm -rf "$TMP_REPO"
 
 kubectl apply -f "$CONFS_DIR/application.yaml"
+kubectl wait application/playground -n argocd --for=jsonpath='{.status.sync.status}'=Synced --timeout=300s
+kubectl wait application/playground -n argocd --for=jsonpath='{.status.health.status}'=Healthy --timeout=300s
+timeout 120 bash -c 'until curl -fs http://localhost:8888/ >/dev/null; do sleep 1; done'
 
 kubectl get ns
 kubectl get pods -n gitlab
