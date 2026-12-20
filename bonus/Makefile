@@ -48,6 +48,18 @@ gitlab-password:
 clean:
 	k3d cluster delete iot
 
+.PHONY: argocd-password
+argocd-password:
+	kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 --decode
+	@echo
+
+.PHONY: argocd-ui
+argocd-ui:
+	@echo "Argo CD UI: https://localhost:8080"
+	@echo "Login: admin"
+	@echo "Password: run make argocd-password in another terminal"
+	kubectl port-forward svc/argocd-server -n argocd 8080:443
+
 .PHONY: help
 help:
 	@echo "make vm-start        - start the manual VirtualBox VM"
