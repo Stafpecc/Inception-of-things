@@ -3,7 +3,8 @@ VM_USER := tarini
 SSH_PORT := 2222
 
 .PHONY: all
-all: install setup check
+all: install
+	sg docker -c "$(MAKE) setup check"
 
 .PHONY: vm-start
 vm-start:

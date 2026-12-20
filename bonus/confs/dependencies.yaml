@@ -200,12 +200,36 @@ metadata:
   name: gitlab-minio
   namespace: gitlab
 spec:
-    selector:
-      app: gitlab-minio
-    ports:
-      - name: api
-        port: 9000
-        targetPort: 9000
-      - name: console
-        port: 9001
-        targetPort: 9001
+  selector:
+    app: gitlab-minio
+  ports:
+    - name: api
+      port: 9000
+      targetPort: 9000
+    - name: console
+      port: 9001
+      targetPort: 9001
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gitlab-minio-buckets
+  namespace: gitlab
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: create-buckets
+          image: minio/mc:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              until mc alias set local http://gitlab-minio.gitlab.svc.cluster.local:9000 gitlab-minio gitlab-minio-password; do
+                sleep 5
+              done
+              for bucket in gitlab-artifacts gitlab-lfs gitlab-uploads gitlab-packages gitlab-mr-diffs gitlab-terraform-state gitlab-ci-secure-files gitlab-dependency-proxy gitlab-pages; do
+                mc mb --ignore-existing "local/$bucket"
+              done
+              mc ls local

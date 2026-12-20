@@ -26,6 +26,7 @@ kubectl apply -f "$CONFS_DIR/dependencies.yaml"
 kubectl rollout status deployment/gitlab-postgresql -n gitlab --timeout=300s
 kubectl rollout status deployment/gitlab-redis-master -n gitlab --timeout=300s
 kubectl rollout status deployment/gitlab-minio -n gitlab --timeout=300s
+kubectl wait --for=condition=complete job/gitlab-minio-buckets -n gitlab --timeout=300s
 
 helm repo add gitlab https://charts.gitlab.io/ || true
 helm repo update
@@ -43,9 +44,23 @@ for i in $(seq 1 60); do
   sleep 10
 done
 
+TOKEN_RESPONSE=$(curl -fsS --request POST \
+  --data-urlencode "grant_type=password" \
+  --data-urlencode "username=root" \
+  --data-urlencode "password=$ROOT_PASSWORD" \
+  --data-urlencode "scope=api write_repository" \
+  http://gitlab.127.0.0.1.nip.io/oauth/token)
+
+GITLAB_TOKEN=$(printf '%s' "$TOKEN_RESPONSE" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
+
+if [ -z "$GITLAB_TOKEN" ]; then
+  echo "Echec de recuperation du token OAuth GitLab" >&2
+  exit 1
+fi
+
 curl -fsS --request POST \
   --header "Content-Type: application/json" \
-  --user "root:$ROOT_PASSWORD" \
+  --header "Authorization: Bearer $GITLAB_TOKEN" \
   --data '{"name":"tarini-iot","path":"tarini-iot","visibility":"public"}' \
   http://gitlab.127.0.0.1.nip.io/api/v4/projects >/dev/null || true
 
@@ -57,7 +72,7 @@ git config user.email "tarini@student.42lyon.fr"
 git config user.name "tarini"
 git add .
 git commit -m "Add playground application"
-git remote add origin "http://root:$ROOT_PASSWORD@gitlab.127.0.0.1.nip.io/root/tarini-iot.git"
+git remote add origin "http://oauth2:$GITLAB_TOKEN@gitlab.127.0.0.1.nip.io/root/tarini-iot.git"
 git push -u origin main --force
 cd - >/dev/null
 rm -rf "$TMP_REPO"
