@@ -60,6 +60,19 @@ gitlab-password:
 	kubectl get secret gitlab-gitlab-initial-root-password -n gitlab -o jsonpath='{.data.password}' | base64 --decode
 	echo ""
 
+.PHONY: argocd-password
+argocd-password:
+	echo "$(CYAN)Argo CD admin password:$(RESET)"
+	kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath='{.data.password}' | base64 --decode
+	echo ""
+
+.PHONY: argocd-ui
+argocd-ui:
+	echo "$(CYAN)Argo CD UI: https://localhost:8080$(RESET)"
+	echo "Login: admin"
+	echo "Password: run make argocd-password in another terminal"
+	kubectl port-forward svc/argocd-server -n argocd 8080:443
+
 .PHONY: clean
 clean:
 	echo "$(RED)Deleting cluster...$(RESET)"
@@ -83,6 +96,8 @@ help:
 	echo ""
 	echo "$(CYAN)Access:$(RESET)"
 	echo "  make gitlab-password  - show the initial GitLab root password"
+	echo "  make argocd-password  - show the initial Argo CD admin password"
+	echo "  make argocd-ui        - open the Argo CD UI on https://localhost:8080"
 	echo ""
 	echo "$(RED)Cleanup:$(RESET)"
 	echo "  make clean            - delete the cluster"
